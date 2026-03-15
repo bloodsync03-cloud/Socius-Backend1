@@ -1,0 +1,134 @@
+{% include "admin_header.html" %}
+
+<div class="container mt-5">
+
+    <div class="card shadow-lg border-0">
+        <div class="card-body">
+
+            <h3 class="mb-4 fw-bold text-primary">
+                <i class="fa fa-comments"></i> Sent Complaints
+            </h3>
+
+            <!-- DATE FILTER -->
+            <div class="row mb-4">
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">From Date</label>
+                    <input type="date" id="fromDate" class="form-control">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">To Date</label>
+                    <input type="date" id="toDate" class="form-control">
+                </div>
+            </div>
+
+            <!-- TABLE -->
+            <div class="table-responsive">
+                <table class="table table-hover table-bordered align-middle" id="complaintTable">
+
+                    <thead class="table-dark text-center">
+                    <tr>
+                        <th>User</th>
+                        <th>Date</th>
+                        <th>Complaint</th>
+                        <th>Reply</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                    </thead>
+
+                    <tbody>
+                    {% for i in data %}
+                    <tr>
+
+                        <td>
+                            <i class="fa fa-user text-primary"></i>
+                            {{ i.USER.name }}
+                        </td>
+
+                        <td class="text-center">
+                            {{ i.date|date:"d M Y" }}
+                        </td>
+
+                        <td>{{ i.complaint }}</td>
+
+                        <td>
+                            {% if i.reply %}
+                                {{ i.reply }}
+                            {% else %}
+                                <span class="text-muted">No reply yet</span>
+                            {% endif %}
+                        </td>
+
+                        <!-- STATUS BADGE -->
+                        <td class="text-center">
+                            {% if i.status == 'replied' %}
+                                <span class="badge bg-success">Replied</span>
+                            {% else %}
+                                <span class="badge bg-warning text-dark">Pending</span>
+                            {% endif %}
+                        </td>
+
+                        <!-- ACTION BUTTON -->
+                        <td class="text-center">
+                            {% if i.status != 'replied' %}
+                                <a href="/myapp/send_reply_get/{{ i.id }}"
+                                   class="btn btn-primary btn-sm">
+                                   <i class="fa fa-reply"></i> Reply
+                                </a>
+                            {% else %}
+                                <span class="text-success fw-bold">Done</span>
+                            {% endif %}
+                        </td>
+
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+
+                </table>
+            </div>
+
+        </div>
+    </div>
+
+</div>
+
+<!-- CSS -->
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+<link href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+
+<!-- JS -->
+<script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+
+<script>
+$.fn.dataTable.ext.search.push(function (settings, data) {
+    const min = document.getElementById('fromDate').value;
+    const max = document.getElementById('toDate').value;
+    const dateStr = data[1];
+    const date = new Date(dateStr);
+
+    const minDate = min ? new Date(min) : null;
+    const maxDate = max ? new Date(max) : null;
+
+    if ((!minDate || date >= minDate) && (!maxDate || date <= maxDate)) {
+        return true;
+    }
+    return false;
+});
+
+$(document).ready(function () {
+    const table = $('#complaintTable').DataTable({
+        pageLength:5,
+        lengthMenu:[5,10,25,50],
+        responsive:true
+    });
+
+    $('#fromDate, #toDate').on('change', function () {
+        table.draw();
+    });
+});
+</script>
+
+{% include "admin_footer.html" %}

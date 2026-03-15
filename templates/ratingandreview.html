@@ -1,0 +1,125 @@
+{% include "admin_header.html" %}
+
+<div class="container mt-5">
+
+    <div class="card shadow-lg border-0">
+        <div class="card-body">
+
+            <h3 class="mb-4 fw-bold text-primary">
+                ⭐ Ratings & Reviews
+            </h3>
+
+            <!-- DATE FILTER -->
+            <div class="row mb-4">
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">From Date</label>
+                    <input type="date" id="fromDate" class="form-control">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">To Date</label>
+                    <input type="date" id="toDate" class="form-control">
+                </div>
+            </div>
+
+            <!-- TABLE -->
+            <div class="table-responsive">
+                <table class="table table-hover table-bordered align-middle" id="reviewTable">
+
+                    <thead class="table-dark text-center">
+                    <tr>
+                        <th>#</th>
+                        <th>User</th>
+                        <th>Date</th>
+                        <th>Review</th>
+                        <th>Rating</th>
+                    </tr>
+                    </thead>
+
+                    <tbody>
+                    {% for i in review %}
+                    <tr>
+
+                        <td class="text-center">{{ forloop.counter }}</td>
+
+                        <td>
+                            <i class="fa fa-user text-primary"></i>
+                            {{ i.USER.username }}
+                        </td>
+
+                        <td class="text-center">
+                            {{ i.date|date:"d M Y" }}
+                        </td>
+
+                        <td>
+                            {% if i.review %}
+                                {{ i.review }}
+                            {% else %}
+                                <span class="text-muted">No review</span>
+                            {% endif %}
+                        </td>
+
+                        <!-- ⭐ RATING -->
+                        <td class="text-center">
+                            {% for x in "12345" %}
+                                {% if forloop.counter <= i.rating|add:"0" %}
+                                    <span style="color:gold;font-size:18px;">★</span>
+                                {% else %}
+                                    <span style="color:#ccc;font-size:18px;">★</span>
+                                {% endif %}
+                            {% endfor %}
+                            <br>
+                            <span class="badge bg-success mt-1">{{ i.rating }}/5</span>
+                        </td>
+
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+
+                </table>
+            </div>
+
+        </div>
+    </div>
+
+</div>
+
+<!-- CSS -->
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+<link href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+
+<!-- JS -->
+<script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+
+<script>
+$.fn.dataTable.ext.search.push(function (settings, data) {
+    const min = document.getElementById('fromDate').value;
+    const max = document.getElementById('toDate').value;
+    const dateStr = data[2];
+    const date = new Date(dateStr);
+
+    const minDate = min ? new Date(min) : null;
+    const maxDate = max ? new Date(max) : null;
+
+    if ((!minDate || date >= minDate) && (!maxDate || date <= maxDate)) {
+        return true;
+    }
+    return false;
+});
+
+$(document).ready(function () {
+    const table = $('#reviewTable').DataTable({
+        pageLength:5,
+        lengthMenu:[5,10,25,50],
+        responsive:true
+    });
+
+    $('#fromDate, #toDate').on('change', function () {
+        table.draw();
+    });
+});
+</script>
+
+{% include "admin_footer.html" %}

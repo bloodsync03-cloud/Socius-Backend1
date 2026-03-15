@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Socius Admin Dashboard</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+
+    <style>
+        /* --- IMPORT YOUR CUSTOM FONT --- */
+        @font-face {
+            font-family: 'CustomSociusFont';
+            /* Change this to your actual file name! */
+            src: url('/static/font/BetaniaPatmos.ttf') format('truetype');
+        }
+
+        /* 1. FLUTTER ANIMATED BACKGROUND REPLICA */
+        body {
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            background: linear-gradient(-45deg, #8EC5FC, #E0C3FC, #CFDEF3, #FBC2EB);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow-x: hidden;
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* 2. THE DASHBOARD WRAPPER */
+        .dashboard-layout {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* 3. THE EXPANDABLE SIDEBAR */
+        .sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 100vh;
+            width: 80px; /* Collapsed width */
+            background: rgba(255, 255, 255, 0.4); /* Glass effect matching Flutter */
+            backdrop-filter: blur(15px);
+            border-right: 1px solid rgba(255, 255, 255, 0.5);
+            transition: all 0.4s ease;
+            overflow: hidden;
+            z-index: 1000;
+            box-shadow: 5px 0 15px rgba(0,0,0,0.05);
+        }
+
+        /* Expand when hovering over the sidebar */
+        .sidebar:hover {
+            width: 280px;
+        }
+
+        /* 4. SOCIUS LOGO AREA */
+        .sidebar-header {
+            height: 80px;
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.3);
+            white-space: nowrap;
+        }
+
+        .sidebar-header i {
+            font-size: 30px;
+            color: #6A11CB; /* Deep purple from your Flutter app */
+            min-width: 40px;
+            text-align: center;
+        }
+
+        .sidebar-header .brand-text {
+            font-size: 28px;
+            font-family: 'CustomSociusFont', sans-serif; /* Using your custom font here too! */
+            color: #6A11CB;
+            margin-left: 10px;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .sidebar:hover .brand-text {
+            opacity: 1;
+        }
+
+        /* 5. NAVIGATION LINKS */
+        .nav-list {
+            list-style: none;
+            padding: 20px 0;
+            margin: 0;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            padding: 15px 20px;
+            color: #333;
+            text-decoration: none;
+            white-space: nowrap;
+            transition: all 0.3s;
+            border-left: 4px solid transparent;
+        }
+
+        .nav-item i {
+            font-size: 22px;
+            min-width: 40px;
+            text-align: center;
+            color: #555;
+            transition: color 0.3s;
+        }
+
+        .nav-item .nav-text {
+            font-size: 16px;
+            font-weight: 500;
+            margin-left: 10px;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .sidebar:hover .nav-text {
+            opacity: 1;
+        }
+
+        .nav-item:hover {
+            background: rgba(255, 255, 255, 0.6);
+            border-left: 4px solid #6A11CB;
+            color: #6A11CB;
+        }
+
+        .nav-item:hover i {
+            color: #6A11CB;
+        }
+
+        /* 6. MAIN CONTENT AREA */
+        .main-content {
+            margin-left: 80px; /* Leave space for collapsed sidebar */
+            padding: 40px;
+            width: calc(100% - 80px); /* Fill the rest of the screen */
+            transition: margin-left 0.4s ease;
+        }
+
+        /* Helper class for your tables/cards to make them look like glass */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.7) !important;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.5) !important;
+            border-radius: 15px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="dashboard-layout">
+
+    <nav class="sidebar">
+        <div class="sidebar-header">
+            <a href="/myapp/adminindex/" style="text-decoration: none; display: flex; align-items: center;">
+                <i class="fa-solid fa-shield-halved"></i>
+                <span class="brand-text">Socius</span>
+            </a>
+        </div>
+
+        <div class="nav-list">
+            <a href="/myapp/viewuser/" class="nav-item">
+                <i class="fa-solid fa-users"></i>
+                <span class="nav-text">Manage Users</span>
+            </a>
+
+            <a href="/myapp/admin_view_reported_posts/" class="nav-item">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+                <span class="nav-text">Reported Posts</span>
+            </a>
+
+            <a href="/myapp/viewcomplaint/" class="nav-item">
+                <i class="fa-solid fa-envelope-open-text"></i>
+                <span class="nav-text">User Complaints</span>
+            </a>
+
+            <a href="/myapp/ratingsandreviews/" class="nav-item">
+                <i class="fa-solid fa-star"></i>
+                <span class="nav-text">Ratings & Reviews</span>
+            </a>
+
+            <a href="/myapp/changepasswordadmin/" class="nav-item">
+                <i class="fa-solid fa-lock"></i>
+                <span class="nav-text">Change Password</span>
+            </a>
+
+            <a href="/myapp/loginget/" class="nav-item" style="margin-top: 50px;">
+                <i class="fa-solid fa-right-from-bracket text-danger"></i>
+                <span class="nav-text text-danger">Logout</span>
+            </a>
+        </div>
+    </nav>
+
+    <main class="main-content">
