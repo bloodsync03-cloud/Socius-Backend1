@@ -14,7 +14,7 @@ from django.contrib.auth import authenticate, login
 from django.views.decorators.csrf import csrf_exempt
 from .models import UserProfile
 from django.db.models import Q
-# from transformers import pipeline
+from transformers import pipeline
 from django.core.paginator import Paginator
 
 
@@ -181,41 +181,6 @@ def change_password_user_post(request):
     return JsonResponse({'status': 'ok', 'message': 'Password successfully updated'})
 
 
-# def user_view_profile(request):
-#     lid = request.POST.get('lid')
-#
-#     if not lid:
-#         return JsonResponse({
-#             'status': 'error',
-#             'message': 'lid missing'
-#         })
-#
-#     qs = UserProfile.objects.filter(LOGIN__id=lid)
-#
-#     if not qs.exists():
-#         return JsonResponse({
-#             'status': 'error',
-#             'message': 'User not found'
-#         })
-#
-#     a = qs.first()
-#
-#     return JsonResponse({
-#         'status': 'ok',
-#         'data': {
-#             'username': a.username,
-#             'name': a.name,
-#             'photo': a.photo,
-#             'email': a.email,
-#             'phone': a.phone,
-#             'gender': a.gender,
-#             'dob': str(a.dob),
-#             'place': a.place,
-#             'bio': a.bio,
-#             'account_type': a.account_type,
-#             'status': a.status
-#         }
-#     })
 
 def user_view_profile(request):
     lid = request.POST.get('lid')
@@ -262,42 +227,6 @@ def user_view_profile(request):
     })
 
 
-# from django.http import JsonResponse
-# from myapp.models import UserProfile
-
-# def user_edit_profile(request):
-#     if request.method != 'POST':
-#         return JsonResponse({'status': 'error', 'message': 'Only POST allowed'})
-#
-#     if 'lid' not in request.POST:
-#         return JsonResponse({'status': 'error', 'message': 'lid required'})
-#
-#     lid = request.POST['lid']
-#
-#     if not UserProfile.objects.filter(LOGIN_id=lid).exists():
-#         return JsonResponse({'status': 'error', 'message': 'User not found'})
-#
-#     b = UserProfile.objects.get(LOGIN_id=lid)
-#
-#     b.username = request.POST['username']
-#     b.name = request.POST['name']
-#     b.email = request.POST['email']
-#     b.gender = request.POST['gender']
-#     b.place = request.POST['place']
-#     b.bio = request.POST['bio']
-#     b.account_type = request.POST['account_type']
-#
-#     if 'photo' in request.FILES:
-#         image = request.FILES['photo']
-#         fs = FileSystemStorage()
-#         filename = datetime.now().strftime('%Y%m%d%H%M%S') + '.jpg'
-#         fs.save(filename, image)
-#
-#         b.photo = fs.url(filename)
-#
-#     b.save()
-#     return JsonResponse({'status': 'ok'})
-
 def user_edit_profile(request):
     if request.method != 'POST':
         return JsonResponse({'status': 'error', 'message': 'Only POST allowed'})
@@ -338,12 +267,51 @@ def user_edit_profile(request):
     return JsonResponse({'status': 'ok'})
 
 
+# def user_add_post(request):
+#     user_id = request.POST['lid']
+#     date_str = request.POST['date']
+#     caption = request.POST['caption']
+#     location = request.POST['location']
+#
+#     date = datetime.strptime(date_str, "%Y-%m-%d").date()
+#     user_profile = UserProfile.objects.get(LOGIN__id=user_id)
+#
+#     photo = request.FILES['photo']
+#
+#     fs = FileSystemStorage()
+#     filename = fs.save(photo.name, photo)
+#     photo_url = fs.url(filename)  # /media/filename.jpg
+#
+#     new_post = Post()
+#     new_post.USER = user_profile
+#     new_post.date = date
+#     new_post.time = datetime.now().strftime("%H:%M:%S") #added for feed
+#     new_post.photo = photo_url  # ✅ path saved in DB
+#     new_post.caption = caption
+#     new_post.location = location
+#     new_post.save()
+#
+#     return JsonResponse({'status': 'ok'})
+
 def user_add_post(request):
     user_id = request.POST['lid']
     date_str = request.POST['date']
     caption = request.POST['caption']
     location = request.POST['location']
 
+    # ---> NEW: RUN THE AI MODEL ON THE CAPTION FIRST <---
+    # We check if the caption has text (isn't empty) before scanning it
+    if caption and caption.strip():
+        toxicity_result = detect_toxic_comment(caption)
+
+        if toxicity_result == 'Toxic':
+            print("🚨 BLOCKED: Toxic post caption detected from user {}. Caption: '{}'".format(user_id, caption))
+            return JsonResponse({
+                'status': 'error',
+                'message': 'Warning: Cyberbullying detected. Post blocked.'
+            })
+
+    # If the caption is safe (or empty), proceed with saving the post and the image
     date = datetime.strptime(date_str, "%Y-%m-%d").date()
     user_profile = UserProfile.objects.get(LOGIN__id=user_id)
 
@@ -356,7 +324,7 @@ def user_add_post(request):
     new_post = Post()
     new_post.USER = user_profile
     new_post.date = date
-    new_post.time = datetime.now().strftime("%H:%M:%S") #added for feed
+    new_post.time = datetime.now().strftime("%H:%M:%S")  # added for feed
     new_post.photo = photo_url  # ✅ path saved in DB
     new_post.caption = caption
     new_post.location = location
@@ -364,21 +332,6 @@ def user_add_post(request):
 
     return JsonResponse({'status': 'ok'})
 
-
-# def user_view_post(request):
-#     lid = request.POST['lid']
-#     posts = Post.objects.filter(USER__LOGIN__id=lid)
-#     data = []
-#     for i in posts:
-#         data.append({
-#             'id': i.id,
-#             'photo': i.photo,
-#             'date': i.date,
-#             'time': i.time,
-#             'caption': i.caption,
-#             'location': i.location
-#         })
-#     return JsonResponse({'status': 'ok', 'data': data})
 
 
 def user_view_post(request):
@@ -407,47 +360,6 @@ def user_view_post(request):
     return JsonResponse({'status': 'ok', 'data': data})
 
 
-# def user_view_other_post(request):
-#     target_id = request.POST.get('lid')        # The user profile we are trying to view
-#     viewer_id = request.POST.get('viewer_id')  # The person holding the phone
-#
-#     if not target_id or not viewer_id:
-#         return JsonResponse({'status': 'error', 'message': 'Missing IDs'})
-#
-#     try:
-#         target_profile = UserProfile.objects.get(LOGIN_id=target_id)
-#     except UserProfile.DoesNotExist:
-#         return JsonResponse({'status': 'error', 'message': 'User not found'})
-#
-#     # Check if the account is private (converted to lowercase just in case)
-#     is_private = target_profile.account_type.lower() == 'private'
-#
-#     if is_private:
-#         # If private, we MUST check if they are accepted friends
-#         is_friend = Request.objects.filter(
-#             (Q(FROM_id=viewer_id, TO_id=target_id) | Q(FROM_id=target_id, TO_id=viewer_id)),
-#             status='accepted'
-#         ).exists()
-#
-#         if not is_friend:
-#             # Tell Flutter to lock the profile!
-#             return JsonResponse({'status': 'private', 'message': 'This account is private'})
-#
-#     # If the account is public, OR if they are accepted friends, send the posts
-#     posts = Post.objects.filter(USER__LOGIN_id=target_id)
-#     data = []
-#
-#     for i in posts:
-#         data.append({
-#             'id': i.id,
-#             'photo': i.photo,
-#             'date': str(i.date),
-#             'time': i.time,
-#             'caption': i.caption,
-#             'location': i.location
-#         })
-#
-#     return JsonResponse({'status': 'ok', 'data': data})
 
 def user_view_other_post(request):
     target_id = request.POST.get('lid')  # The user profile we are trying to view
@@ -529,82 +441,32 @@ def send_comment_reply(request):
     return JsonResponse({'status': 'ok'})
 
 
-# # Load the pre-trained model for sentiment analysis
-# classifier = pipeline('sentiment-analysis', model='distilbert-base-uncased-finetuned-sst-2-english')
+
+# # 1. Build the path to your ml_model folder
+# ML_FOLDER = os.path.join(settings.BASE_DIR, 'ml_model')
+# VECTORIZER_PATH = os.path.join(ML_FOLDER, 'tfidf_vectorizer.pkl')
+# MODEL_PATH = os.path.join(ML_FOLDER, 'cyberbullying_model.pkl')
+#
+# # 2. Load the custom brain into Django's memory
+# vectorizer = joblib.load(VECTORIZER_PATH)
+# ml_model = joblib.load(MODEL_PATH)
 #
 #
-# # Function to detect toxic comments
-# def detect_toxic_comment(comment):
-#     result = classifier(comment)[0]
-#     label = result['label']
-#     score = result['score']
+# def detect_toxic_comment(comment_text):
+#     # Transform the text into numbers using our TF-IDF dictionary
+#     vectorized_text = vectorizer.transform([comment_text])
 #
-#     if label == 'NEGATIVE' and score > 0.7:  # Adjust the threshold as needed
+#     # Make the prediction (1 = Bullying, 0 = Safe)
+#     prediction = ml_model.predict(vectorized_text)[0]
+#
+#     if prediction == 1:
 #         return "Toxic"
 #     else:
 #         return "Non-Toxic"
 #
 #
-# # Example usage
-# comments = [
-#     "I hate this so much!",
-#     "You are amazing!",
-#     "This is the worst thing ever.",
-#     "I love this!"
-# ]
+# # --- ADD COMMENT VIEW ---
 #
-# for comment in comments:
-#     print("Comment: {comment} -> {detect_toxic_comment(comment)}")
-#
-#
-# def user_add_comment(request):
-#     lid = request.POST.get('lid')
-#     post_id = request.POST.get('post_id')
-#     comments_text = request.POST.get('comments')  # safer than ['comments']
-#     result = detect_toxic_comment(comments_text)
-#     print(lid, post_id, comments_text)
-#
-#     user = UserProfile.objects.get(LOGIN_id=lid)
-#     if result =='Toxic':
-#         return JsonResponse({'status':'ok','message':'toxic comment'})
-#     comment = Comments()
-#     comment.time = datetime.now().time()
-#     comment.date = datetime.now().date()
-#     comment.comments = comments_text
-#     comment.USER = user
-#     comment.POST_id = post_id
-#     comment.Reply = ""
-#     comment.save()
-#
-#     return JsonResponse({"status": "ok"})
-
-# --- CUSTOM CYBERBULLYING ML MODEL (TF-IDF) ---
-
-# 1. Build the path to your ml_model folder
-ML_FOLDER = os.path.join(settings.BASE_DIR, 'ml_model')
-VECTORIZER_PATH = os.path.join(ML_FOLDER, 'tfidf_vectorizer.pkl')
-MODEL_PATH = os.path.join(ML_FOLDER, 'cyberbullying_model.pkl')
-
-# 2. Load the custom brain into Django's memory
-vectorizer = joblib.load(VECTORIZER_PATH)
-ml_model = joblib.load(MODEL_PATH)
-
-
-def detect_toxic_comment(comment_text):
-    # Transform the text into numbers using our TF-IDF dictionary
-    vectorized_text = vectorizer.transform([comment_text])
-
-    # Make the prediction (1 = Bullying, 0 = Safe)
-    prediction = ml_model.predict(vectorized_text)[0]
-
-    if prediction == 1:
-        return "Toxic"
-    else:
-        return "Non-Toxic"
-
-
-# --- ADD COMMENT VIEW ---
-
 def user_add_comment(request):
     lid = request.POST.get('lid')
     post_id = request.POST.get('post_id')
@@ -635,6 +497,26 @@ def user_add_comment(request):
     comment.save()
 
     return JsonResponse({"status": "ok", "message": "Comment added successfully"})
+
+
+# 1. Load the free, pre-trained Deep Learning model from Hugging Face
+# We use a lightweight DistilBERT model specifically trained on toxic comments
+print("Loading Deep Learning model... (This might take a minute on startup)")
+toxicity_pipeline = pipeline("text-classification", model="martin-ha/toxic-comment-model")
+
+
+def detect_toxic_comment(comment_text):
+    # 2. The pipeline automatically reads the text bidirectionally to understand context
+    result = toxicity_pipeline(comment_text)[0]
+
+    # The result looks like: {'label': 'toxic', 'score': 0.98} or {'label': 'non-toxic', 'score': 0.99}
+    label = result['label']
+
+    # 3. Map it to our existing logic
+    if label.lower() == 'toxic':
+        return "Toxic"
+    else:
+        return "Non-Toxic"
 
 def user_add_frd_request(request):
     fid = request.POST['fid']  # auth_user id
@@ -735,6 +617,33 @@ def user_view_complaint_reply(request):
 
 
 
+# def user_send_message(request):
+#     fid = request.POST.get('fid')
+#     tid = request.POST.get('tid')
+#     msg = request.POST.get('message')
+#
+#     if not fid or not tid or not msg:
+#         return JsonResponse({'status': 'error', 'msg': 'Invalid data'})
+#
+#     if not fid.isdigit() or not tid.isdigit():
+#         return JsonResponse({'status': 'error', 'msg': 'Invalid IDs'})
+#
+#     from_user = User.objects.filter(id=int(fid)).first()
+#     to_user = User.objects.filter(id=int(tid)).first()
+#
+#     if not from_user or not to_user:
+#         return JsonResponse({'status': 'error', 'msg': 'User not found'})
+#
+#     MessageChat.objects.create(
+#         FROM=from_user,
+#         TO=to_user,
+#         message=msg,
+#         time=datetime.now().strftime("%H:%M"),
+#         date=date.today()
+#     )
+#
+#     return JsonResponse({'status': 'ok'})
+
 def user_send_message(request):
     fid = request.POST.get('fid')
     tid = request.POST.get('tid')
@@ -752,6 +661,18 @@ def user_send_message(request):
     if not from_user or not to_user:
         return JsonResponse({'status': 'error', 'msg': 'User not found'})
 
+    # ---> NEW: RUN THE AI MODEL ON THE CHAT MESSAGE <---
+    toxicity_result = detect_toxic_comment(msg)
+
+    if toxicity_result == 'Toxic':
+        # Safely formatting the string without the 'f' prefix
+        print("🚨 BLOCKED: Toxic message detected from user {} to {}. Message: '{}'".format(fid, tid, msg))
+        return JsonResponse({
+            'status': 'error',
+            'msg': 'Warning: Cyberbullying detected. Message blocked.'
+        })
+
+    # If the AI says it's safe (Non-Toxic), save it to the database normally
     MessageChat.objects.create(
         FROM=from_user,
         TO=to_user,
@@ -1080,63 +1001,6 @@ def user_view_friend_requests(request):
 
     return JsonResponse({'status': 'ok', 'data': data})
 
-
-
-# def user_view_home_feed(request):
-#     lid = request.POST.get('lid')
-#
-#     # Catch the page number from Flutter. If it's missing, default to page 1.
-#     page_number = request.POST.get('page', 1)
-#
-#     if not lid:
-#         return JsonResponse({'status': 'error', 'message': 'Missing lid'})
-#
-#     # 1. Find all accepted friends
-#     friends = Request.objects.filter(
-#         Q(FROM_id=lid) | Q(TO_id=lid),
-#         status='accepted'
-#     )
-#
-#     # 2. Build a list of user IDs (start with your own ID!)
-#     user_ids = [int(lid)]
-#     for f in friends:
-#         if str(f.FROM.id) == str(lid):
-#             user_ids.append(f.TO.id)
-#         else:
-#             user_ids.append(f.FROM.id)
-#
-#     # 3. Fetch all posts from these specific users, newest first
-#     posts = Post.objects.filter(USER__LOGIN__id__in=user_ids).order_by('-id')
-#
-#     # --- THE PAGINATION UPGRADE ---
-#     # Tell Django to slice the results into chunks of 10 posts per page
-#     paginator = Paginator(posts, 10)
-#     page_obj = paginator.get_page(page_number)
-#
-#     # 4. Package the data from THIS specific chunk
-#     data = []
-#     for p in page_obj:  # <-- Notice we are looping through page_obj now!
-#         data.append({
-#             'post_id': p.id,
-#             'photo': p.photo,
-#             'caption': p.caption,
-#             'location': p.location,
-#             'date': str(p.date),
-#             'time': p.time,
-#
-#             # Send the author's info so Flutter can draw their avatar
-#             'author_id': p.USER.LOGIN.id,
-#             'author_name': p.USER.name,
-#             'author_username': p.USER.username,
-#             'author_photo': str(p.USER.photo),
-#         })
-#
-#     # 5. Return the chunk AND tell Flutter if there is more content waiting
-#     return JsonResponse({
-#         'status': 'ok',
-#         'data': data,
-#         'has_more': page_obj.has_next()  # True if there is a next page, False if at the bottom
-#     })
 
 def user_view_home_feed(request):
     lid = request.POST.get('lid')
