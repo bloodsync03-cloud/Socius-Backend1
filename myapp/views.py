@@ -408,12 +408,34 @@ def user_view_other_post(request):
     return JsonResponse({'status': 'ok', 'data': data})
 
 
+# def user_view_comments(request):
+#     lid = request.POST['lid']
+#     post_id = request.POST['post_id']  # 👈 get post id
+#
+#     vc = Comments.objects.filter(
+#         POST__id=post_id  # 👈 FILTER BY POST
+#     ).order_by('-id')
+#
+#     data = []
+#     for i in vc:
+#         data.append({
+#             'id': i.id,
+#             'user': i.USER.username,
+#             'time': str(i.time),
+#             'date': str(i.date),
+#             'reply': i.Reply if i.Reply else "",
+#             'comments': i.comments,
+#         })
+#
+#     return JsonResponse({'status': 'ok', 'data': data})
+
+
 def user_view_comments(request):
     lid = request.POST['lid']
-    post_id = request.POST['post_id']  # 👈 get post id
+    post_id = request.POST['post_id']
 
     vc = Comments.objects.filter(
-        POST__id=post_id  # 👈 FILTER BY POST
+        POST__id=post_id
     ).order_by('-id')
 
     data = []
@@ -425,10 +447,11 @@ def user_view_comments(request):
             'date': str(i.date),
             'reply': i.Reply if i.Reply else "",
             'comments': i.comments,
+            # ---> ADD THIS LINE to send the photo! <---
+            'photo': str(i.USER.photo) if i.USER.photo else "",
         })
 
     return JsonResponse({'status': 'ok', 'data': data})
-
 
 def send_comment_reply(request):
     comment_id = request.POST['comment_id']
@@ -467,10 +490,42 @@ def send_comment_reply(request):
 #
 # # --- ADD COMMENT VIEW ---
 #
+# def user_add_comment(request):
+#     lid = request.POST.get('lid')
+#     post_id = request.POST.get('post_id')
+#     comments_text = request.POST.get('comments')
+#
+#     # Pass the text to our custom ML Model
+#     result = detect_toxic_comment(comments_text)
+#     # print(f"User: {lid} | Post: {post_id} | Comment: '{comments_text}' | ML Result: {result}")
+#     print("User: {} | Post: {} | Comment: '{}' | ML Result: {}".format(lid, post_id, comments_text, result))
+#
+#     user = UserProfile.objects.get(LOGIN_id=lid)
+#
+#     # If the model detects bullying, block it instantly
+#     if result == 'Toxic':
+#         return JsonResponse({
+#             'status': 'error',
+#             'message': 'Warning: Cyberbullying detected. Comment blocked.'
+#         })
+#
+#     # If safe, save it to the database normally
+#     comment = Comments()
+#     comment.time = datetime.now().time()
+#     comment.date = datetime.now().date()
+#     comment.comments = comments_text
+#     comment.USER = user
+#     comment.POST_id = post_id
+#     comment.Reply = ""
+#     comment.save()
+#
+#     return JsonResponse({"status": "ok", "message": "Comment added successfully"})
+#
+
 def user_add_comment(request):
     lid = request.POST.get('lid')
     post_id = request.POST.get('post_id')
-    comments_text = request.POST.get('comments')
+    comments_text = request.POST.get('comment')  # <-- Only this line was changed
 
     # Pass the text to our custom ML Model
     result = detect_toxic_comment(comments_text)
@@ -498,21 +553,37 @@ def user_add_comment(request):
 
     return JsonResponse({"status": "ok", "message": "Comment added successfully"})
 
-
 # 1. Load the free, pre-trained Deep Learning model from Hugging Face
 # We use a lightweight DistilBERT model specifically trained on toxic comments
 print("Loading Deep Learning model... (This might take a minute on startup)")
 toxicity_pipeline = pipeline("text-classification", model="martin-ha/toxic-comment-model")
 
 
-def detect_toxic_comment(comment_text):
-    # 2. The pipeline automatically reads the text bidirectionally to understand context
-    result = toxicity_pipeline(comment_text)[0]
+# def detect_toxic_comment(comment_text):
+#     # 2. The pipeline automatically reads the text bidirectionally to understand context
+#     result = toxicity_pipeline(comment_text)[0]
+#
+#     # The result looks like: {'label': 'toxic', 'score': 0.98} or {'label': 'non-toxic', 'score': 0.99}
+#     label = result['label']
+#
+#     # 3. Map it to our existing logic
+#     if label.lower() == 'toxic':
+#         return "Toxic"
+#     else:
+#         return "Non-Toxic"
 
-    # The result looks like: {'label': 'toxic', 'score': 0.98} or {'label': 'non-toxic', 'score': 0.99}
+def detect_toxic_comment(comment_text):
+    # 1. Safety net: If the text is None or empty, skip the AI and return Non-Toxic
+    if not comment_text or str(comment_text).strip() == "":
+        return "Non-Toxic"
+
+    # 2. Truncate text to protect the model from massive inputs
+    safe_text = str(comment_text)[:1500]
+
+    # 3. Run the pipeline
+    result = toxicity_pipeline(safe_text)[0]
     label = result['label']
 
-    # 3. Map it to our existing logic
     if label.lower() == 'toxic':
         return "Toxic"
     else:
@@ -1162,3 +1233,31 @@ def user_toggle_like(request):
     except Exception as e:
         print("Error toggling like:", e)
         return JsonResponse({'status': 'error'})
+
+def user_remove_friend(request):
+        if request.method != 'POST':
+            return JsonResponse({'status': 'error', 'message': 'Only POST allowed'})
+
+        lid = request.POST.get('lid')
+        tid = request.POST.get('tid')
+
+        if not lid or not tid:
+            return JsonResponse({'status': 'error', 'message': 'Missing IDs'})
+
+        try:
+            # We use Q objects to check both directions because we don't know
+            # who sent the original friend request and who accepted it.
+            friend_connection = Request.objects.filter(
+                (Q(FROM_id=lid, TO_id=tid) | Q(FROM_id=tid, TO_id=lid)),
+                status='accepted'
+            )
+
+            if friend_connection.exists():
+                friend_connection.delete()  # Completely removes the connection
+                return JsonResponse({'status': 'ok', 'message': 'Friend removed successfully'})
+            else:
+                return JsonResponse({'status': 'error', 'message': 'Friend connection not found'})
+
+        except Exception as e:
+            print("Error removing friend:", e)
+            return JsonResponse({'status': 'error', 'message': str(e)})
